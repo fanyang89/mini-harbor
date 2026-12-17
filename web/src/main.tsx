@@ -14,6 +14,7 @@ createRoot(document.getElementById("root")!).render(
           <Route element={<App />}>
             <Route index />
             <Route path="organizations" />
+            <Route path="edges" />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
