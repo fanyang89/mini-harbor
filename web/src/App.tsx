@@ -14,6 +14,7 @@ import {
   Layers3,
   LogIn,
   LogOut,
+  Network,
   RefreshCw,
   Search,
   SearchX,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react"
 
 import { OrganizationManager } from "@/components/organization-manager"
+import { EdgeOverview } from "@/components/edge-overview"
 import { ImageGCDialog } from "@/components/image-gc-dialog"
 import { TagDetailDialog, CopyButton, formatBytes } from "@/components/tag-detail-dialog"
 import { Button } from "@/components/ui/button"
@@ -50,7 +52,7 @@ import { api, type AuthStatus, type Image, type Organization, type RegistryStatu
 import { cn } from "@/lib/utils"
 
 type DeleteMode = "tag" | "manifest"
-type View = "images" | "organizations"
+type View = "images" | "organizations" | "edges"
 type ImageSort = "lastUsed" | "created" | "size"
 type SortDirection = "asc" | "desc"
 
@@ -70,7 +72,9 @@ function App() {
   const { locale, setLocale, t, tn, formatDate } = useI18n()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const view: View = useMatch("/organizations") ? "organizations" : "images"
+  const edgeRoute = useMatch("/edges")
+  const view: View = useMatch("/organizations") ? "organizations" : edgeRoute ? "edges" : "images"
+  const [edgeRefresh, setEdgeRefresh] = useState(0)
   const [identity, setIdentity] = useState<AuthStatus | null>(null)
   const [status, setStatus] = useState<RegistryStatus>({ online: false, registry: "localhost:5000" })
   const [organizations, setOrganizations] = useState<Organization[]>([])
@@ -221,7 +225,7 @@ function App() {
   }, [notice])
 
   useEffect(() => {
-    if (view !== "organizations") return
+    if (view === "images") return
     setSelectedImage(null)
     setSelectedKeys(new Set())
   }, [view])
@@ -309,6 +313,10 @@ function App() {
   }, [loadingImages, view, visibleImages.length])
 
   const refresh = async () => {
+    if (view === "edges") {
+      setEdgeRefresh((v) => v + 1)
+      return
+    }
     if (view === "images") {
       await loadImages("", true)
     } else {
@@ -403,14 +411,14 @@ function App() {
   }
 
   const toggleLocale = () => setLocale(locale === "en" ? "zh-CN" : "en")
-  const busy = view === "images" ? loadingImages : loadingOrganizations
+  const busy = view === "images" ? loadingImages : view === "organizations" && loadingOrganizations
   const searchPlaceholder = view === "organizations" ? t("searchOrgs") : t("searchImages")
 
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-7xl flex-col px-4 py-8">
-      <header className="mb-6 flex items-center justify-between gap-2">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold tracking-tight">Mini Harbor</h1>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button variant="ghost" size="icon-sm" onClick={toggleLocale} aria-label={t("switchLanguage")} title={t("switchLanguage")}>
             <Languages />
           </Button>
@@ -439,6 +447,17 @@ function App() {
               <Building2 className="size-3.5" aria-hidden />
               {t("organizations")}
             </Link>
+            {(import.meta.env.VITE_EDGE_STATS === "true" || edgeRoute) && <Link
+              to={routeSearch ? `/edges?${routeSearch}` : "/edges"}
+              aria-current={view === "edges" ? "page" : undefined}
+              className={cn(
+                "flex h-6 items-center gap-1.5 rounded-md px-2 text-xs font-medium focus-visible:ring-3 focus-visible:ring-ring/40",
+                view === "edges" ? "bg-muted" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Network className="size-3.5" aria-hidden />
+              {t("edges")}
+            </Link>}
           </div>
           <Button variant="ghost" size="icon-sm" onClick={() => void refresh()} aria-label={t("refresh")} title={t("refresh")}>
             <RefreshCw className={cn(busy && "animate-spin motion-reduce:animate-none")} />
@@ -456,7 +475,7 @@ function App() {
         </div>
       </header>
 
-      <div className="relative mb-4">
+      {view !== "edges" && <div className="relative mb-4">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <input
           ref={searchRef}
@@ -494,9 +513,9 @@ function App() {
             </button>
           )}
         </span>
-      </div>
+      </div>}
 
-      <div className="mb-4 min-h-5">
+      <div className={view === "edges" && !error && !notice ? "hidden" : "mb-4 min-h-5"}>
         {error ? (
           <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-1.5 text-sm text-destructive">
             <CircleAlert className="size-4 shrink-0" aria-hidden />
@@ -533,7 +552,9 @@ function App() {
       )}
 
       <main className="flex flex-1 flex-col gap-4">
-        {view === "organizations" ? (
+        {view === "edges" ? (
+          <EdgeOverview refresh={edgeRefresh} />
+        ) : view === "organizations" ? (
           <OrganizationManager
             canManage={canManage}
             organizations={visibleOrganizations}
@@ -750,7 +771,7 @@ function App() {
         )}
       </main>
 
-      <footer className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      {view !== "edges" && <footer className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span
           className={cn("size-1.5 rounded-full", status.online ? "bg-emerald-500" : "bg-destructive")}
           aria-hidden
@@ -764,7 +785,7 @@ function App() {
             <span className="truncate">{identity.user.name}</span>
           </>
         )}
-      </footer>
+      </footer>}
 
       <TagDetailDialog
         canManage={canManage}

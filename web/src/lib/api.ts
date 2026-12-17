@@ -134,7 +134,22 @@ async function graphql<T>(query: string, variables: Record<string, unknown>, mut
   return result.data
 }
 
+export interface EdgeReport {
+  host: string
+  stats: {
+    since: string
+    hits: number
+    misses: number
+    originBytes: number
+    savedBytes: number
+    diskTotal: number
+    diskUsed: number
+    bytesPerSecond: number
+  } | null
+}
+
 export const api = {
+  edges: (signal: AbortSignal) => request<EdgeReport[]>("/api/edges", { signal }),
   auth: (signal?: AbortSignal) => request<AuthStatus>("/api/auth/me", { signal }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
   organizations: (signal?: AbortSignal) =>
