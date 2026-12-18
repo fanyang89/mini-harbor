@@ -132,8 +132,26 @@ func TestPreviewValidatesDaysAndCapsCandidates(t *testing.T) {
 	client := &fakeRegistry{repositories: []string{"team/app"}, images: map[string][]registry.Image{"team/app": images}}
 	service = New(client, &fakeUsage{records: records})
 	service.now = func() time.Time { return now }
-	if _, err := service.Preview(context.Background(), 1); !errors.Is(err, ErrCandidateLimit) {
-		t.Fatalf("expected candidate limit, got %v", err)
+	preview, err := service.Preview(t.Context(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preview.HasMore || len(preview.Candidates) != maxCandidates || preview.ManifestCount != maxCandidates || preview.TagCount != maxCandidates || preview.LogicalSize != maxCandidates {
+		t.Fatal("expected totals for the first batch only")
+	}
+	execution, err := service.Execute(t.Context(), preview.PlanID)
+	if err != nil || execution.DeletedCount != maxCandidates || len(client.deleted) != maxCandidates {
+		t.Fatalf("deleted %d manifests: %v", len(client.deleted), err)
+	}
+	for i, candidate := range preview.Candidates {
+		if client.deleted[i] != candidate.Repository+"@"+candidate.Digest {
+			t.Fatalf("unexpected deletion: %s", client.deleted[i])
+		}
+	}
+	client.images["team/app"] = images[:maxCandidates]
+	exact, err := service.Preview(t.Context(), 1)
+	if err != nil || exact.HasMore || exact.ManifestCount != maxCandidates {
+		t.Fatalf("exact limit: count=%d hasMore=%t err=%v", exact.ManifestCount, exact.HasMore, err)
 	}
 }
 

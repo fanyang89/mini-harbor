@@ -131,6 +131,8 @@ export const zhCN: Translation = {
   gcUnusedForDays: "未使用天数",
   gcUnknownExcluded: "没有使用记录的镜像不会被清理。",
   gcPreview: "生成预览",
+  gcBatchHint: "还有其他镜像符合条件。本次仅清理下方列出的镜像，完成后可预览下一批。",
+  gcNextBatch: "预览下一批",
   gcPreviewing: "扫描中…",
   gcPreviewError: "无法生成清理预览",
   gcExecuteError: "无法执行清理",

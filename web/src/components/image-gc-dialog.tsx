@@ -62,6 +62,7 @@ export function ImageGCDialog({ open, onOpenChange, onCompleted }: ImageGCDialog
     setError("")
     setExecution(null)
     setConfirmation("")
+    setPreview(null)
     try {
       const result = await api.previewImageGC(days)
       if (version === requestVersion.current) setPreview(result)
@@ -156,6 +157,9 @@ export function ImageGCDialog({ open, onOpenChange, onCompleted }: ImageGCDialog
 
           {preview && !execution && (
             <>
+              {preview.hasMore && (
+                <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm">{t("gcBatchHint")}</p>
+              )}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <Metric label={t("gcManifests")} value={preview.manifestCount.toString()} />
                 <Metric label={t("gcTags")} value={preview.tagCount.toString()} />
@@ -243,6 +247,11 @@ export function ImageGCDialog({ open, onOpenChange, onCompleted }: ImageGCDialog
           <Button variant="outline" onClick={() => changeOpen(false)} disabled={loading}>
             {execution ? t("close") : t("cancel")}
           </Button>
+          {execution && preview?.hasMore && (
+            <Button onClick={() => void createPreview()} disabled={loading}>
+              {t("gcNextBatch")}
+            </Button>
+          )}
           {preview && !execution && preview.candidates.length > 0 && (
             <Button variant="destructive" onClick={() => void execute()} disabled={confirmation !== "DELETE" || loading}>
               {loading ? t("gcDeleting") : t("gcDelete")}

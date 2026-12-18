@@ -461,8 +461,6 @@ func (s *server) retentionError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, retention.ErrInvalidUnusedForDays):
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, retention.ErrCandidateLimit):
-		writeError(w, http.StatusUnprocessableEntity, err.Error())
 	case errors.Is(err, retention.ErrPlanNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, retention.ErrPlanExpired):

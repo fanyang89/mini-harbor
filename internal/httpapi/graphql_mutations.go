@@ -100,6 +100,7 @@ type graphGCPreview struct {
 	PlanID, GeneratedAt, ExpiresAt, Cutoff string
 	Candidates                             []graphGCCandidate
 	ManifestCount, TagCount                int32
+	HasMore                                bool
 	LogicalSize                            graphLong
 }
 type graphGCExecution struct {
@@ -115,8 +116,6 @@ func graphRetentionError(err error) error {
 	switch {
 	case errors.Is(err, retention.ErrInvalidUnusedForDays):
 		status = 400
-	case errors.Is(err, retention.ErrCandidateLimit):
-		status = 422
 	case errors.Is(err, retention.ErrPlanNotFound):
 		status = 404
 	case errors.Is(err, retention.ErrPlanExpired):
@@ -137,7 +136,17 @@ func (r *graphResolver) PreviewImageGC(ctx context.Context, args struct{ UnusedF
 	if err != nil {
 		return nil, graphRetentionError(err)
 	}
-	result := &graphGCPreview{PlanID: preview.PlanID, GeneratedAt: preview.GeneratedAt.Format(time.RFC3339Nano), ExpiresAt: preview.ExpiresAt.Format(time.RFC3339Nano), Cutoff: preview.Cutoff.Format(time.RFC3339Nano), Candidates: []graphGCCandidate{}, ManifestCount: int32(preview.ManifestCount), TagCount: int32(preview.TagCount), LogicalSize: graphLong(preview.LogicalSize)}
+	result := &graphGCPreview{
+		PlanID:        preview.PlanID,
+		GeneratedAt:   preview.GeneratedAt.Format(time.RFC3339Nano),
+		ExpiresAt:     preview.ExpiresAt.Format(time.RFC3339Nano),
+		Cutoff:        preview.Cutoff.Format(time.RFC3339Nano),
+		Candidates:    []graphGCCandidate{},
+		HasMore:       preview.HasMore,
+		ManifestCount: int32(preview.ManifestCount),
+		TagCount:      int32(preview.TagCount),
+		LogicalSize:   graphLong(preview.LogicalSize),
+	}
 	for _, item := range preview.Candidates {
 		result.Candidates = append(result.Candidates, graphGCCandidate{item.Repository, item.Digest, item.Tags, item.LastUsed.Format(time.RFC3339Nano), graphLong(item.LogicalSize)})
 	}

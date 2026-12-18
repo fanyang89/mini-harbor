@@ -7,6 +7,7 @@ type GCPreview {
   cutoff: String!
   candidates: [GCCandidate!]!
   manifestCount: Int!
+  hasMore: Boolean!
   tagCount: Int!
   logicalSize: Long!
 }

@@ -267,7 +267,6 @@ func TestImageGCErrorStatuses(t *testing.T) {
 		status int
 	}{
 		{err: retention.ErrInvalidUnusedForDays, status: http.StatusBadRequest},
-		{err: retention.ErrCandidateLimit, status: http.StatusUnprocessableEntity},
 		{err: retention.ErrPlanNotFound, status: http.StatusNotFound},
 		{err: retention.ErrPlanExpired, status: http.StatusGone},
 		{err: retention.ErrPlanUsed, status: http.StatusConflict},

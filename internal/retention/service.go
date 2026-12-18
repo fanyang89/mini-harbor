@@ -22,7 +22,6 @@ const (
 
 var (
 	ErrInvalidUnusedForDays = errors.New("unusedForDays must be between 1 and 3650")
-	ErrCandidateLimit       = errors.New("cleanup preview exceeds candidate limit")
 	ErrPlanNotFound         = errors.New("cleanup plan not found")
 	ErrPlanExpired          = errors.New("cleanup plan expired")
 	ErrPlanUsed             = errors.New("cleanup plan has already been used")
@@ -60,6 +59,7 @@ type Preview struct {
 	ExpiresAt     time.Time   `json:"expiresAt"`
 	Cutoff        time.Time   `json:"cutoff"`
 	Candidates    []Candidate `json:"candidates"`
+	HasMore       bool        `json:"hasMore"`
 	ManifestCount int         `json:"manifestCount"`
 	TagCount      int         `json:"tagCount"`
 	LogicalSize   int64       `json:"logicalSize"`
@@ -128,6 +128,8 @@ func (s *Service) Preview(ctx context.Context, unusedForDays int) (Preview, erro
 	sort.Strings(repositories)
 
 	candidates := make([]Candidate, 0)
+	hasMore := false
+scan:
 	for i, repository := range repositories {
 		if i > 0 && repository == repositories[i-1] {
 			continue
@@ -153,6 +155,10 @@ func (s *Service) Preview(ctx context.Context, unusedForDays int) (Preview, erro
 			if !ok || !lastUsed.Before(cutoff) {
 				continue
 			}
+			if len(candidates) == maxCandidates {
+				hasMore = true
+				break scan
+			}
 			group := groups[digest]
 			candidates = append(candidates, Candidate{
 				Repository:  repository,
@@ -161,9 +167,6 @@ func (s *Service) Preview(ctx context.Context, unusedForDays int) (Preview, erro
 				LastUsed:    lastUsed.UTC(),
 				LogicalSize: group.logicalSize,
 			})
-			if len(candidates) > maxCandidates {
-				return Preview{}, fmt.Errorf("%w: maximum is %d", ErrCandidateLimit, maxCandidates)
-			}
 		}
 	}
 
@@ -184,6 +187,7 @@ func (s *Service) Preview(ctx context.Context, unusedForDays int) (Preview, erro
 		ExpiresAt:     expiresAt,
 		Cutoff:        cutoff,
 		Candidates:    candidates,
+		HasMore:       hasMore,
 		ManifestCount: len(candidates),
 	}
 	for _, candidate := range candidates {

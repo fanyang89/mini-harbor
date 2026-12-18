@@ -129,6 +129,8 @@ export const en = {
   gcUnusedForDays: "Unused for days",
   gcUnknownExcluded: "Images without recorded usage are excluded.",
   gcPreview: "Preview",
+  gcBatchHint: "More images match. Only the images listed below will be processed. You can preview the next batch after cleanup.",
+  gcNextBatch: "Preview next batch",
   gcPreviewing: "Scanning…",
   gcPreviewError: "Unable to create cleanup preview",
   gcExecuteError: "Unable to execute cleanup",

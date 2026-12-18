@@ -58,6 +58,7 @@ export interface ImageGCPreview {
   cutoff: string
   candidates: ImageGCCandidate[]
   manifestCount: number
+  hasMore: boolean
   tagCount: number
   logicalSize: number
 }
@@ -185,7 +186,7 @@ export const api = {
   previewImageGC: async (unusedForDays: number) =>
     (await graphql<{ previewImageGC: ImageGCPreview }>(
       `mutation PreviewImageGC($unusedForDays: Int!) { previewImageGC(unusedForDays: $unusedForDays) {
-        planId generatedAt expiresAt cutoff manifestCount tagCount logicalSize
+        planId generatedAt expiresAt cutoff manifestCount hasMore tagCount logicalSize
         candidates { repository digest tags lastUsed logicalSize }
       } }`, { unusedForDays }, true)).previewImageGC,
   executeImageGC: async (planId: string) =>
