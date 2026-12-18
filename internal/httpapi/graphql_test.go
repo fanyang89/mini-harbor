@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/fanyang89/mini-harbor/internal/auth"
@@ -270,6 +271,48 @@ func TestGraphQLMutationsAndOrganizationLazyLoading(t *testing.T) {
 			t.Fatalf("accepted unsafe mutation: %s", query)
 		}
 	}
+}
+
+type slowCleanupRegistry struct{ fakeRegistry }
+
+func (*slowCleanupRegistry) DeleteManifest(ctx context.Context, _, _ string) error {
+	select {
+	case <-time.After(200 * time.Millisecond):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestGraphQLFullCleanup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store, err := usage.Open(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		client := &slowCleanupRegistry{}
+		client.images = map[string][]registry.Image{}
+		for i := range 200 {
+			tag := fmt.Sprintf("tag%d", i)
+			digest := fmt.Sprintf("sha256:%064x", i)
+			client.images["team/app"] = append(client.images["team/app"], registry.Image{Tag: tag, Digest: digest})
+			if err := store.Record("team/app", digest, time.Now().Add(-48*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		handler := New(client, nil, store, "registry", t.TempDir(), nil)
+		response, result := graphTestRequest(t.Context(), handler, "POST", `mutation { previewImageGC(unusedForDays:1) { planId } }`, nil)
+		requireGraphOK(t, response, result)
+		var preview struct{ PlanID string }
+		if err := json.Unmarshal(result.Data["previewImageGC"], &preview); err != nil {
+			t.Fatal(err)
+		}
+		response, result = graphTestRequest(t.Context(), handler, "POST", `mutation ($id:String!) { executeImageGC(planId:$id, confirmation:"DELETE") { deletedCount } }`, map[string]any{"id": preview.PlanID})
+		requireGraphOK(t, response, result)
+		if string(result.Data["executeImageGC"]) != `{"deletedCount":200}` {
+			t.Fatal(response.Body.String())
+		}
+	})
 }
 
 func TestGraphQLCleanupConfirmationAndReplay(t *testing.T) {

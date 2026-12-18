@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	planLifetime  = 10 * time.Minute
-	maxCandidates = 200
+	planLifetime   = 10 * time.Minute
+	maxCandidates  = 200
+	cleanupWorkers = 4
 )
 
 var (
@@ -253,13 +254,22 @@ func (s *Service) Execute(ctx context.Context, planID string) (Execution, error)
 }
 
 func (s *Service) executeCandidates(ctx context.Context, candidates []Candidate, cutoff time.Time) Execution {
-	execution := Execution{Results: make([]ItemResult, 0, len(candidates))}
+	execution := Execution{Results: make([]ItemResult, len(candidates))}
 	for start := 0; start < len(candidates); {
 		end := start + 1
 		for end < len(candidates) && candidates[end].Repository == candidates[start].Repository {
 			end++
 		}
-		images, err := s.registry.Images(ctx, candidates[start].Repository)
+		batch := candidates[start:end]
+		results := execution.Results[start:end]
+		start = end
+		if ctx.Err() != nil {
+			for i, candidate := range batch {
+				results[i] = ItemResult{Repository: candidate.Repository, Digest: candidate.Digest, Status: "failed", Reason: "cleanup interrupted"}
+			}
+			continue
+		}
+		images, err := s.registry.Images(ctx, batch[0].Repository)
 		if err != nil {
 			status := "failed"
 			reason := "registry revalidation failed"
@@ -267,76 +277,74 @@ func (s *Service) executeCandidates(ctx context.Context, candidates []Candidate,
 				status = "skipped"
 				reason = "digest no longer exists"
 			}
-			for _, candidate := range candidates[start:end] {
-				execution.Results = append(execution.Results, ItemResult{
+			for i, candidate := range batch {
+				results[i] = ItemResult{
 					Repository: candidate.Repository,
 					Digest:     candidate.Digest,
 					Status:     status,
 					Reason:     reason,
-				})
-				if status == "skipped" {
-					execution.SkippedCount++
-				} else {
-					execution.FailedCount++
 				}
 			}
-			start = end
 			continue
 		}
 		groups := groupImages(images)
-		for _, candidate := range candidates[start:end] {
-			result := ItemResult{Repository: candidate.Repository, Digest: candidate.Digest}
-			current, exists := groups[candidate.Digest]
-			if !exists {
-				result.Status = "skipped"
-				result.Reason = "digest no longer exists"
-				execution.SkippedCount++
-				execution.Results = append(execution.Results, result)
-				continue
-			}
-			if !slices.Equal(current.tags, candidate.Tags) {
-				result.Status = "skipped"
-				result.Reason = "tag set changed"
-				execution.SkippedCount++
-				execution.Results = append(execution.Results, result)
-				continue
-			}
-			lastUsed, exists, err := s.usage.LastUsed(candidate.Repository, candidate.Digest)
-			if err != nil {
-				result.Status = "failed"
-				result.Reason = "usage revalidation failed"
-				execution.FailedCount++
-				execution.Results = append(execution.Results, result)
-				continue
-			}
-			if !exists {
-				result.Status = "skipped"
-				result.Reason = "usage record is missing"
-				execution.SkippedCount++
-				execution.Results = append(execution.Results, result)
-				continue
-			}
-			if !lastUsed.Before(cutoff) {
-				result.Status = "skipped"
-				result.Reason = "image usage is no longer stale"
-				execution.SkippedCount++
-				execution.Results = append(execution.Results, result)
-				continue
-			}
-			if err := s.registry.DeleteManifest(ctx, candidate.Repository, candidate.Digest); err != nil {
-				result.Status = "failed"
-				result.Reason = "manifest deletion failed"
-				execution.FailedCount++
-				execution.Results = append(execution.Results, result)
-				continue
-			}
-			result.Status = "deleted"
-			execution.DeletedCount++
-			execution.Results = append(execution.Results, result)
+		// Keep results in preview order regardless of Registry response order.
+		jobs := make(chan int)
+		var workers sync.WaitGroup
+		for range min(cleanupWorkers, len(batch)) {
+			workers.Go(func() {
+				for i := range jobs {
+					results[i] = s.executeCandidate(ctx, batch[i], groups, cutoff)
+				}
+			})
 		}
-		start = end
+		for i := range batch {
+			jobs <- i
+		}
+		close(jobs)
+		workers.Wait()
+	}
+	for _, result := range execution.Results {
+		switch result.Status {
+		case "deleted":
+			execution.DeletedCount++
+		case "skipped":
+			execution.SkippedCount++
+		case "failed":
+			execution.FailedCount++
+		}
 	}
 	return execution
+}
+
+func (s *Service) executeCandidate(ctx context.Context, candidate Candidate, groups map[string]imageGroup, cutoff time.Time) ItemResult {
+	result := ItemResult{Repository: candidate.Repository, Digest: candidate.Digest}
+	current, exists := groups[candidate.Digest]
+	switch {
+	case ctx.Err() != nil:
+		result.Status, result.Reason = "failed", "cleanup interrupted"
+	case !exists:
+		result.Status, result.Reason = "skipped", "digest no longer exists"
+	case !slices.Equal(current.tags, candidate.Tags):
+		result.Status, result.Reason = "skipped", "tag set changed"
+	default:
+		lastUsed, known, err := s.usage.LastUsed(candidate.Repository, candidate.Digest)
+		switch {
+		case err != nil:
+			result.Status, result.Reason = "failed", "usage revalidation failed"
+		case !known:
+			result.Status, result.Reason = "skipped", "usage record is missing"
+		case !lastUsed.Before(cutoff):
+			result.Status, result.Reason = "skipped", "image usage is no longer stale"
+		case ctx.Err() != nil:
+			result.Status, result.Reason = "failed", "cleanup interrupted"
+		case s.registry.DeleteManifest(ctx, candidate.Repository, candidate.Digest) != nil:
+			result.Status, result.Reason = "failed", "manifest deletion failed"
+		default:
+			result.Status = "deleted"
+		}
+	}
+	return result
 }
 
 func (s *Service) executeShared(ctx context.Context, id string) (Execution, error) {

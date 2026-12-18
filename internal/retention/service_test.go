@@ -143,7 +143,11 @@ func TestPreviewValidatesDaysAndCapsCandidates(t *testing.T) {
 	if err != nil || execution.DeletedCount != maxCandidates || len(client.deleted) != maxCandidates {
 		t.Fatalf("deleted %d manifests: %v", len(client.deleted), err)
 	}
+	slices.Sort(client.deleted)
 	for i, candidate := range preview.Candidates {
+		if execution.Results[i].Digest != candidate.Digest {
+			t.Fatalf("out-of-order result: %v", execution.Results[i])
+		}
 		if client.deleted[i] != candidate.Repository+"@"+candidate.Digest {
 			t.Fatalf("unexpected deletion: %s", client.deleted[i])
 		}
@@ -250,6 +254,7 @@ func TestExecuteRevalidatesCandidatesAndContinuesAfterDeleteFailure(t *testing.T
 	if execution.Results[2].Reason != "tag set changed" || execution.Results[3].Reason != "digest no longer exists" || execution.Results[4].Reason != "image usage is no longer stale" || execution.Results[5].Reason != "usage record is missing" {
 		t.Fatalf("unexpected skip reasons: %#v", execution.Results)
 	}
+	slices.Sort(client.deleted)
 	if !slices.Equal(client.deleted, []string{"team/app@sha256:a", "team/app@sha256:b"}) {
 		t.Fatalf("unexpected delete calls: %#v", client.deleted)
 	}
