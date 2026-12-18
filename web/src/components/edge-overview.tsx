@@ -42,6 +42,9 @@ export function EdgeOverview({ refresh }: { refresh: number }) {
         </span>
       </div>
       {failed && <p role="alert" className="text-sm text-destructive">{t("edgeError")}</p>}
+      {!failed && data?.sites.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("edgeEmpty")}</p>
+      )}
       {data?.sites.map(({ host, stats }) => {
         const total = stats ? stats.hits + stats.misses : 0
         const percent = stats ? (100 * stats.diskUsed) / stats.diskTotal : 0

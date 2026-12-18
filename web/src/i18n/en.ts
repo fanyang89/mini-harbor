@@ -9,6 +9,7 @@ export const en = {
   edges: "Edges",
   edgeTitle: "Edge delivery",
   edgeNote: "Blob counters since each node started. Cache hits count only bytes served, including partial downloads.",
+  edgeEmpty: "No edge nodes configured.",
   edgeError: "Could not refresh edge statistics. Retry with Refresh.",
   edgeUpdated: "Updated {time} · Every 30 seconds",
   edgeUnknown: "No response",

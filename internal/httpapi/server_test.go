@@ -73,6 +73,15 @@ func (f *fakeRegistry) DeleteManifest(_ context.Context, _ string, digest string
 	return nil
 }
 
+func TestEdgesWithoutDispatcher(t *testing.T) {
+	handler := New(&fakeRegistry{}, nil, nil, "localhost:5000", t.TempDir(), auth.Disabled())
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/edges", nil))
+	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != "[]" {
+		t.Fatalf("expected empty edge list, got %d: %s", response.Code, response.Body.String())
+	}
+}
+
 func TestRepositoryRoutesSupportNestedNames(t *testing.T) {
 	client := &fakeRegistry{}
 	handler := New(client, nil, nil, "localhost:5000", t.TempDir(), auth.Disabled())
