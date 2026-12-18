@@ -53,8 +53,8 @@ the dispatcher route and let issued URLs expire before stopping edges.
 
 Route `GET /api/edges` to the dispatcher behind your dashboard access
 controls. It returns site names and aggregate statistics, cached for ten
-seconds. An unresponsive site returns `stats: null`. Build the web app
-with `VITE_EDGE_STATS=true npm run build` to show the `/edges` navigation
-link. The dashboard refreshes every 30 seconds. Counters reset on process
+seconds. An unresponsive site returns `stats: null`. Without the dispatcher,
+the dashboard API returns an empty list. The `/edges` page refreshes
+every 30 seconds. Counters reset on process
 restart. Saved bytes count data served from cache, including partial
 downloads. Disk usage covers the entire cache filesystem.

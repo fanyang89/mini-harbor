@@ -9,6 +9,7 @@ export const zhCN: Translation = {
   images: "镜像",
   organizations: "组织",
   edges: "边缘节点",
+  edgeEmpty: "尚未配置边缘节点。",
   edgeTitle: "边缘分发",
   edgeNote: "按节点启动时间累计镜像层请求。节省的回源流量按缓存实际返回的字节数计算，包含分段下载。",
   edgeError: "无法获取边缘节点统计，请点击刷新重试。",

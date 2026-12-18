@@ -89,6 +89,11 @@ func New(client Registry, organizations Organizations, imageUsage ImageUsage, pu
 	}
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/status", server.status)
+	// The optional dispatcher handles this route when deployed.
+	api.HandleFunc("GET /api/edges", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, []any{})
+	})
 	api.HandleFunc("GET /api/organizations", server.listOrganizations)
 	api.HandleFunc("POST /api/organizations", server.createOrganization)
 	api.HandleFunc("GET /api/organizations/{name}", server.getOrganization)
