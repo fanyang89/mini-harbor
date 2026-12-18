@@ -39,17 +39,9 @@ type sqlError struct {
 
 func (e *sqlError) Error() string { return "rqlite SQL: " + e.message }
 
-func Open(ctx context.Context, endpoints ...string) (*Store, error) {
-	s, err := newStore(endpoints)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.migrate(ctx); err != nil {
-		_ = s.Close()
-		return nil, fmt.Errorf("migrate organization database: %w", err)
-	}
-	return s, nil
-}
+// ErrOutcomeUnknown means a submitted write may have committed. Read back
+// the resource before deciding whether to retry the business operation.
+var ErrOutcomeUnknown = errors.New("database write outcome unknown")
 
 // newStore connects without schema writes, including for migration previews.
 func newStore(endpoints []string) (*Store, error) {

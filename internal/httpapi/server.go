@@ -59,6 +59,8 @@ type server struct {
 	webRoot           string
 	imageUsage        ImageUsage
 	retention         *retention.Service
+	gcStore           registryGCStore
+	gcReplicas        int
 	imageSlots        chan struct{}
 	catalogCache      *otter.Cache[catalogLocalKey, catalogSnapshot]
 	catalogBackground atomic.Bool
@@ -96,6 +98,10 @@ func New(client Registry, organizations Organizations, imageUsage ImageUsage, pu
 	api.HandleFunc("GET /api/images", server.imageBatch)
 	api.HandleFunc("POST /api/image-gc/preview", server.previewImageGC)
 	api.HandleFunc("POST /api/image-gc/execute", server.executeImageGC)
+	// History is management-only too. RequireAPI permits public GETs.
+	if authentication.Enabled() {
+		api.HandleFunc("POST /api/registry-gc/{action}", server.registryGC)
+	}
 	api.HandleFunc("/api/repositories/", server.repository)
 	api.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "API endpoint not found")

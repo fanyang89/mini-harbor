@@ -63,6 +63,20 @@ export interface ImageGCPreview {
   logicalSize: number
 }
 
+export type GCPhase = "queued" | "draining" | "scanning" | "measuring" | "deleting" | "done" | "failed"
+export interface RegistryGCJob {
+  id: string
+  preview: boolean
+  phase: GCPhase
+  started: string
+  finished?: string
+  blobs: number
+  bytes: number
+  deleted: number
+  events: (GCPhase | "changed" | "expired" | "busy" | "unavailable" | "error")[]
+  worker?: string
+}
+
 export interface ImageGCResult {
   repository: string
   digest: string
@@ -150,6 +164,14 @@ export interface EdgeReport {
 }
 
 export const api = {
+  registryGCHistory: (signal: AbortSignal) =>
+    request<RegistryGCJob[]>("/api/registry-gc/history", { method: "POST", body: "{}", signal }),
+  previewRegistryGC: () =>
+    request<RegistryGCJob>("/api/registry-gc/preview", { method: "POST", body: "{}" }),
+  executeRegistryGC: (previewId: string, confirmation: string, backup: boolean) =>
+    request<RegistryGCJob>("/api/registry-gc/execute", {
+      method: "POST", body: JSON.stringify({ previewId, confirmation, backup }),
+    }),
   edges: (signal: AbortSignal) => request<EdgeReport[]>("/api/edges", { signal }),
   auth: (signal?: AbortSignal) => request<AuthStatus>("/api/auth/me", { signal }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),

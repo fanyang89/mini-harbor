@@ -10,6 +10,7 @@ import {
   CircleAlert,
   Copy,
   Eraser,
+  HardDrive,
   Languages,
   Layers3,
   LogIn,
@@ -26,6 +27,7 @@ import {
 import { OrganizationManager } from "@/components/organization-manager"
 import { EdgeOverview } from "@/components/edge-overview"
 import { ImageGCDialog } from "@/components/image-gc-dialog"
+import { RegistryGCDialog } from "@/components/registry-gc-dialog"
 import { TagDetailDialog, CopyButton, formatBytes } from "@/components/tag-detail-dialog"
 import { Button } from "@/components/ui/button"
 import {
@@ -104,6 +106,7 @@ function App() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [imageGCOpen, setImageGCOpen] = useState(false)
+  const [registryGCOpen, setRegistryGCOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [tableScrollMetrics, setTableScrollMetrics] = useState({ contentWidth: 0, viewportWidth: 0 })
   const deferredSearch = useDeferredValue(search.trim().toLowerCase())
@@ -459,6 +462,11 @@ function App() {
               {t("edges")}
             </Link>
           </div>
+          {identity?.enabled && canManage && (
+            <Button variant="ghost" size="icon-sm" onClick={() => setRegistryGCOpen(true)} aria-label={t("storageGC")} title={t("storageGC")}>
+              <HardDrive />
+            </Button>
+          )}
           <Button variant="ghost" size="icon-sm" onClick={() => void refresh()} aria-label={t("refresh")} title={t("refresh")}>
             <RefreshCw className={cn(busy && "animate-spin motion-reduce:animate-none")} />
           </Button>
@@ -816,7 +824,9 @@ function App() {
         open={imageGCOpen}
         onOpenChange={setImageGCOpen}
         onCompleted={loadImages}
+        onReclaim={identity?.enabled && canManage ? () => setRegistryGCOpen(true) : undefined}
       />
+      {identity?.enabled && canManage && registryGCOpen && <RegistryGCDialog onClose={() => setRegistryGCOpen(false)} />}
 
       <Dialog open={tagDialogOpen} onOpenChange={setTagDialogOpen}>
         <DialogContent className="sm:max-w-md">

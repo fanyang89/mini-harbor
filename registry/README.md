@@ -8,6 +8,15 @@ directories; `task test:registry` exercises it explicitly, and `task test` inclu
 that check. Set `DISTRIBUTION_ARCHIVE` to reuse a downloaded archive; its checksum
 is always verified.
 
+## Coordinated garbage collection
+
+The build also copies the shared rqlite client and GC coordinator into
+Distribution and applies `registry-gc.patch`. The hooks check the preview
+before sweeping and record deletion progress. CLI behavior is unchanged.
+Run `RQLITE_TESTS=1 sh scripts/test-registry.sh` to exercise two real Registry
+processes with disposable storage and rqlite. See the
+[operating requirements](../docs/operations.md#registry-garbage-collection).
+
 ## Ordered, batched S3 metadata walks
 
 Garage returns an empty result for Distribution's initial `StartAfter=registry`

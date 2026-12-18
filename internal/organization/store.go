@@ -12,11 +12,20 @@ import (
 var (
 	ErrExists   = errors.New("organization already exists")
 	ErrNotFound = errors.New("organization not found")
-	// ErrOutcomeUnknown means a submitted write may have committed. Read back
-	// the resource before deciding whether to retry the business operation.
-	ErrOutcomeUnknown = errors.New("database write outcome unknown")
-	namePattern       = regexp.MustCompile(`^[a-z0-9]+(?:[._-][a-z0-9]+)*$`)
+	namePattern = regexp.MustCompile(`^[a-z0-9]+(?:[._-][a-z0-9]+)*$`)
 )
+
+func Open(ctx context.Context, endpoints ...string) (*Store, error) {
+	s, err := newStore(endpoints)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.migrate(ctx); err != nil {
+		_ = s.Close()
+		return nil, fmt.Errorf("migrate organization database: %w", err)
+	}
+	return s, nil
+}
 
 type Organization struct {
 	Name        string    `json:"name"`

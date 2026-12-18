@@ -72,6 +72,14 @@ func main() {
 	}
 
 	handler := httpapi.New(client, organizations, organizations, publicURL, webRoot, authentication, organizations)
+	if raw := os.Getenv("REGISTRY_GC_REPLICAS"); raw != "" {
+		count, err := strconv.Atoi(raw)
+		if err != nil || count < 1 || !authentication.Enabled() || len(splitCSV(os.Getenv("OIDC_ALLOWED_GROUPS"))) == 0 {
+			slog.Error("REGISTRY_GC_REPLICAS requires a positive count, OIDC and OIDC_ALLOWED_GROUPS")
+			os.Exit(1)
+		}
+		handler.EnableRegistryGC(organizations, count)
+	}
 	defer handler.Close()
 	server := &http.Server{
 		Addr:              listenAddr,

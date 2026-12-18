@@ -19,6 +19,7 @@ interface ImageGCDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCompleted: () => Promise<void>
+  onReclaim?: () => void
 }
 
 const resultClass = {
@@ -27,7 +28,7 @@ const resultClass = {
   failed: "text-destructive",
 } as const
 
-export function ImageGCDialog({ open, onOpenChange, onCompleted }: ImageGCDialogProps) {
+export function ImageGCDialog({ open, onOpenChange, onCompleted, onReclaim }: ImageGCDialogProps) {
   const { t, formatDate } = useI18n()
   const [unusedForDays, setUnusedForDays] = useState("90")
   const [confirmation, setConfirmation] = useState("")
@@ -238,7 +239,11 @@ export function ImageGCDialog({ open, onOpenChange, onCompleted }: ImageGCDialog
                   ))}
                 </div>
               )}
-              <p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{t("gcDiskHint")}</p>
+              {onReclaim ? (
+                <Button variant="outline" disabled={loading} onClick={() => { changeOpen(false); onReclaim() }}>
+                  {t("storageGC")}
+                </Button>
+              ) : <p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">{t("gcDiskHint")}</p>}
             </>
           )}
         </div>

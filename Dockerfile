@@ -12,6 +12,10 @@ RUN tar -xzf /tmp/distribution.tar.gz --strip-components=1 -C /src/distribution
 COPY registry/_distribution/ordered-walk.patch /tmp/ordered-walk.patch
 RUN apk add --no-cache patch && patch --fuzz=0 -p1 < /tmp/ordered-walk.patch
 COPY registry/_distribution/*.go registry/storage/driver/s3-aws/
+COPY registry/_distribution/registry-gc.patch /tmp/registry-gc.patch
+RUN patch --fuzz=0 -p1 < /tmp/registry-gc.patch
+COPY registry/_distribution/gc/*.go registry/handlers/
+COPY internal/organization/rqlite.go internal/organization/registry_gc.go internal/organization/
 RUN go test ./registry/storage/driver/s3-aws -run '^TestOrderedWalk' -count=1 \
     && CGO_ENABLED=0 go build -trimpath \
        -ldflags='-s -w -X github.com/distribution/distribution/v3/version.version=v3.1.1-mini-harbor.1' \

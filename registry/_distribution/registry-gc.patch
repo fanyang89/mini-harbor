@@ -1,0 +1,46 @@
+--- a/registry/handlers/app.go
++++ b/registry/handlers/app.go
+@@ -282 +282 @@
+-	if cc, ok := config.Storage["cache"]; ok {
++	if cc, ok := config.Storage["cache"]; ok && os.Getenv("MINI_HARBOR_GC_RQLITE_URLS") == "" {
+@@ -368 +368,2 @@
+-	return app
++	app.enableRegistryGC(ctx)
++	return app
+--- a/registry/storage/garbagecollect.go
++++ b/registry/storage/garbagecollect.go
+@@ -23 +23,3 @@
+-	Quiet          bool
++	Quiet          bool
++	BeforeSweep    func(map[digest.Digest]struct{}) error
++	AfterBlob      func() error
+@@ -166,2 +168,7 @@
+-		return fmt.Errorf("error enumerating blobs: %v", err)
+-	}
++		return fmt.Errorf("error enumerating blobs: %v", err)
++	}
++	if opts.BeforeSweep != nil {
++		if err := opts.BeforeSweep(deleteSet); err != nil {
++			return err
++		}
++	}
+@@ -180,2 +187,7 @@
+-			return fmt.Errorf("failed to delete blob %s: %v", dgst, err)
+-		}
++			return fmt.Errorf("failed to delete blob %s: %v", dgst, err)
++		}
++		if opts.AfterBlob != nil {
++			if err := opts.AfterBlob(); err != nil {
++				return err
++			}
++		}
+@@ -184,2 +196,7 @@
+-	for repo, dgsts := range deleteLayerSet {
+-		for _, dgst := range dgsts {
++	for repo, dgsts := range deleteLayerSet {
++		for _, dgst := range dgsts {
++			if opts.BeforeSweep != nil {
++				if _, selected := deleteSet[dgst]; !selected {
++					continue
++				}
++			}

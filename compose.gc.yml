@@ -1,0 +1,21 @@
+# Opt-in override. Requires OIDC with an explicit management group.
+services:
+  registry:
+    image: ${MINI_HARBOR_IMAGE:-ghcr.io/fanyang89/mini-harbor:latest}
+    build:
+      context: .
+      args:
+        GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
+    entrypoint: ["/usr/local/bin/registry"]
+    command: ["serve", "/etc/distribution/config.yml"]
+    # Match the upstream registry:3 container's existing volume ownership.
+    user: "0:0"
+    environment:
+      MINI_HARBOR_GC_RQLITE_URLS: ${RQLITE_URLS:-http://rqlite:4001}
+    depends_on:
+      rqlite:
+        condition: service_healthy
+  web:
+    environment:
+      REGISTRY_GC_REPLICAS: "1"
+      OIDC_ALLOWED_GROUPS: ${OIDC_ALLOWED_GROUPS:?Set OIDC_ALLOWED_GROUPS before enabling Registry GC}

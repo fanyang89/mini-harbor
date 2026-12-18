@@ -168,6 +168,52 @@ Confirm that a recent, restorable backup or storage snapshot exists before conti
 
 Do not use `--delete-untagged`. Digest-only manifests, multi-architecture child manifests, and OCI artifacts may rely on untagged manifests. Ensure garbage collection has finished before allowing writes again.
 
+### Web console
+
+GC is opt-in. Use one rqlite database per storage backend and restrict database
+access to trusted services. Registry workers trust the queue in rqlite.
+All Registry processes writing to that storage must use the bundled build
+with `MINI_HARBOR_GC_RQLITE_URLS` pointing to Web's rqlite cluster. This
+disables descriptor caching and adds database writes to each mutating
+Registry request. Do not enable it on pull-through caches.
+
+Roll out Registry first. Verify that no legacy writers remain, then set
+`REGISTRY_GC_REPLICAS` on Web to the number of Registry processes. Require
+OIDC and set `OIDC_ALLOWED_GROUPS` to trusted operators. Rotate the session
+secret if previously authenticated users should lose access. Heartbeats
+cannot detect uninstrumented writers. Avoid rollouts, direct storage writes
+and manual GC during a job. Pause push pipelines, including multipart uploads,
+and verify a recent backup before execution.
+
+For single-Registry Compose with OIDC configured, run
+`docker compose -f compose.yml -f compose.gc.yml up -d --build` and keep using
+both files. This replaces `registry:3` with the bundled binary, retaining the
+data volume and its root ownership.
+
+1. Sign in and open **Reclaim storage** from the drive icon beside Refresh
+   or from stale-image cleanup results. Select **Preview GC**. This online
+   scan sums unique candidate blob sizes. Replication, allocation and
+   versioning can affect physical savings.
+2. Review the latest successful preview within 15 minutes. Confirm the backup,
+   type `GC` and select **Run GC**. One worker blocks new mutations on all
+   participating replicas (HTTP 503) and waits up to two minutes for active
+   writes. Reads remain available. The worker repeats the scan and aborts
+   before deletion if candidate digests or sizes differ. Untagged manifests
+   are preserved.
+3. Close and reopen the dialog for progress and the last 20 jobs. Expand
+   a row for phase history and the job ID. Check Registry logs for details.
+   A failed sweep can leave partial deletions. Preview again before retrying.
+   Recording completion or failure restores writes atomically.
+
+If rqlite is unreachable, new mutations fail closed. A worker crash or an
+uncertain final write can leave a job `running` and writes blocked. Never
+expire that lock based on time or a missed heartbeat. Stop the owning
+process, verify no sweep or outstanding write can still reach storage, and
+reconcile the job and any stale `registry_gc_writers` entries before marking
+the job failed in both `registry_gc_jobs.state` and the JSON `payload`
+(`phase`, `finished`, `events`). Do not disable the guard or restore an old
+database while a worker may be active.
+
 ## Metrics
 
 The gateway exposes Prometheus metrics at http://localhost:5000/metrics. The endpoint is unauthenticated, so protect it at the network layer when source metadata is sensitive. It includes Go and process metrics plus:

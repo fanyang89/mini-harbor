@@ -16,6 +16,8 @@ Set Compose variables in `.env` beside `compose.yml`, then apply changes with `d
 | `PROXY_HTTPS_PROXY` | Empty | HTTPS proxy used for upstream registry requests |
 | `PROXY_NO_PROXY` | `localhost,127.0.0.1,registry` | Hosts that bypass the network proxy |
 | `RQLITE_URLS` | `http://rqlite:4001` | Comma-separated HTTP(S) origins for nodes in one rqlite cluster |
+| `MINI_HARBOR_GC_RQLITE_URLS` | Empty | Bundled Registry only: enable coordinated GC and write admission against Web's rqlite cluster |
+| `REGISTRY_GC_REPLICAS` | Empty | Web only: expected positive number of Registry processes. Requires OIDC and an explicit group allowlist. See [Registry GC](operations.md#registry-garbage-collection). |
 | `OIDC_ISSUER` | Empty | OIDC issuer URL; setting it enables authentication |
 | `OIDC_CLIENT_ID` | Empty | OIDC client ID |
 | `OIDC_CLIENT_SECRET` | Empty | OIDC client secret, if required by the provider |
