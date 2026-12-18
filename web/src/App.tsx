@@ -545,12 +545,6 @@ function App() {
         ) : null}
       </div>
 
-      {view === "images" && imageTotal > 0 && (
-        <p role="status" className="mb-3 text-xs text-muted-foreground">
-          {t("imagePageProgress", { loaded: images.length, total: imageTotal })}
-        </p>
-      )}
-
       <main className="flex flex-1 flex-col gap-4">
         {view === "edges" ? (
           <EdgeOverview refresh={edgeRefresh} />
@@ -577,8 +571,13 @@ function App() {
         ) : images.length > 0 ? (
           <section aria-label={t("images")} className="overflow-clip rounded-lg border">
             <div className="flex min-h-10 flex-wrap items-center gap-3 border-b bg-muted/20 px-3 py-1.5">
-              <span className="min-w-0 flex-1 text-xs text-muted-foreground">
-                {selectedKeys.size > 0 ? tn("selectedCount", selectedKeys.size) : tn("imagesCount", visibleImages.length)}
+              <span role="status" className="min-w-0 flex-1 text-xs text-muted-foreground">
+                {selectedKeys.size > 0
+                  ? tn("selectedCount", selectedKeys.size)
+                  : images.length < imageTotal
+                    ? t("imagePageProgress", { loaded: images.length, total: imageTotal })
+                    : tn("imagesCount", images.length)}
+                {selectedKeys.size === 0 && <> · {t("imageCacheHint")}</>}
               </span>
               {canManage && <Button variant="ghost" size="sm" onClick={() => setImageGCOpen(true)}>
                 <Eraser />
@@ -823,7 +822,7 @@ function App() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{tagOverwrite ? t("overwriteTagTitle") : t("createTag")}</DialogTitle>
-            <DialogDescription>{t("tagDialogDesc", { repo: tagRepository })}</DialogDescription>
+            <DialogDescription className="break-all font-mono">{tagRepository}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <label className="grid gap-2 text-sm font-medium">
@@ -861,7 +860,9 @@ function App() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteScopeTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("deleteScopeDesc")}</AlertDialogDescription>
+            <AlertDialogDescription className="break-all font-mono text-sm text-muted-foreground">
+              {deleteTarget && `${deleteTarget.repository}:${deleteTarget.image.tag}`}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteTarget && (
             <div className="grid gap-2">

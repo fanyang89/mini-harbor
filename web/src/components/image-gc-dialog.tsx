@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -115,10 +114,9 @@ export function ImageGCDialog({ open, onOpenChange, onCompleted }: ImageGCDialog
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent className="sm:max-w-3xl" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t("gcTitle")}</DialogTitle>
-          <DialogDescription>{t("gcDesc")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4" aria-busy={loading}>

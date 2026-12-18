@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -118,15 +117,14 @@ export function OrganizationManager({
 
   return (
     <>
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t("orgsSubtitle")}</p>
-        {canManage && (
+      {canManage && (loading || totalCount > 0) && (
+        <div className="flex justify-end">
           <Button size="sm" onClick={openCreate}>
             <Plus />
             {t("newOrg")}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       {loading ? (
         <div aria-hidden className="space-y-1">
@@ -156,7 +154,7 @@ export function OrganizationManager({
                     <span className="truncate text-sm font-medium">{organization.displayName}</span>
                     <code className="truncate font-mono text-xs text-muted-foreground">{organization.name}/</code>
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">{organization.description || t("noDescription")}</p>
+                  {organization.description && <p className="truncate text-xs text-muted-foreground">{organization.description}</p>}
                 </div>
                 <span className="shrink-0 text-xs text-muted-foreground">{tn("orgRepos", organization.repositoryCount)}</span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -199,7 +197,6 @@ export function OrganizationManager({
             <Building2 className="size-8" aria-hidden />
           </div>
           <p className="text-sm font-medium">{t("noOrgsTitle")}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{t("noOrgsHint")}</p>
           {canManage && (
             <Button size="sm" className="mt-4" onClick={openCreate}>
               <Plus />
@@ -210,10 +207,9 @@ export function OrganizationManager({
       )}
 
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{editing ? t("editOrgTitle") : t("createOrgTitle")}</DialogTitle>
-            <DialogDescription>{editing ? t("editOrgDesc") : t("createOrgDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <label className="grid gap-2 text-sm font-medium">
@@ -244,7 +240,6 @@ export function OrganizationManager({
               <textarea
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder={t("orgsSubtitle")}
                 maxLength={500}
                 rows={3}
                 className="h-20 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm font-normal outline-none transition-shadow duration-150 placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 motion-reduce:transition-none"
