@@ -447,7 +447,7 @@ function App() {
               <Building2 className="size-3.5" aria-hidden />
               {t("organizations")}
             </Link>
-            {(import.meta.env.VITE_EDGE_STATS === "true" || edgeRoute) && <Link
+            <Link
               to={routeSearch ? `/edges?${routeSearch}` : "/edges"}
               aria-current={view === "edges" ? "page" : undefined}
               className={cn(
@@ -457,7 +457,7 @@ function App() {
             >
               <Network className="size-3.5" aria-hidden />
               {t("edges")}
-            </Link>}
+            </Link>
           </div>
           <Button variant="ghost" size="icon-sm" onClick={() => void refresh()} aria-label={t("refresh")} title={t("refresh")}>
             <RefreshCw className={cn(busy && "animate-spin motion-reduce:animate-none")} />
