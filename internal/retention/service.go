@@ -255,14 +255,28 @@ func (s *Service) Execute(ctx context.Context, planID string) (Execution, error)
 
 func (s *Service) executeCandidates(ctx context.Context, candidates []Candidate, cutoff time.Time) Execution {
 	execution := Execution{Results: make([]ItemResult, len(candidates))}
-	for start := 0; start < len(candidates); {
-		end := start + 1
+	// Share the deletion limit across repositories. Keep revalidation serial
+	// and dispatch without buffering so checks stay close to each deletion.
+	type job struct {
+		index  int
+		groups map[string]imageGroup
+	}
+	jobs := make(chan job)
+	var workers sync.WaitGroup
+	for range min(cleanupWorkers, len(candidates)) {
+		workers.Go(func() {
+			for j := range jobs {
+				execution.Results[j.index] = s.executeCandidate(ctx, candidates[j.index], j.groups, cutoff)
+			}
+		})
+	}
+	for start, end := 0, 0; start < len(candidates); start = end {
+		end = start + 1
 		for end < len(candidates) && candidates[end].Repository == candidates[start].Repository {
 			end++
 		}
 		batch := candidates[start:end]
 		results := execution.Results[start:end]
-		start = end
 		if ctx.Err() != nil {
 			for i, candidate := range batch {
 				results[i] = ItemResult{Repository: candidate.Repository, Digest: candidate.Digest, Status: "failed", Reason: "cleanup interrupted"}
@@ -288,22 +302,12 @@ func (s *Service) executeCandidates(ctx context.Context, candidates []Candidate,
 			continue
 		}
 		groups := groupImages(images)
-		// Keep results in preview order regardless of Registry response order.
-		jobs := make(chan int)
-		var workers sync.WaitGroup
-		for range min(cleanupWorkers, len(batch)) {
-			workers.Go(func() {
-				for i := range jobs {
-					results[i] = s.executeCandidate(ctx, batch[i], groups, cutoff)
-				}
-			})
+		for i := start; i < end; i++ {
+			jobs <- job{index: i, groups: groups}
 		}
-		for i := range batch {
-			jobs <- i
-		}
-		close(jobs)
-		workers.Wait()
 	}
+	close(jobs)
+	workers.Wait()
 	for _, result := range execution.Results {
 		switch result.Status {
 		case "deleted":
