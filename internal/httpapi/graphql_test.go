@@ -277,7 +277,7 @@ type slowCleanupRegistry struct{ fakeRegistry }
 
 func (*slowCleanupRegistry) DeleteManifest(ctx context.Context, _, _ string) error {
 	select {
-	case <-time.After(200 * time.Millisecond):
+	case <-time.After(350 * time.Millisecond):
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
@@ -285,6 +285,11 @@ func (*slowCleanupRegistry) DeleteManifest(ctx context.Context, _, _ string) err
 }
 
 func TestGraphQLFullCleanup(t *testing.T) {
+	t.Run("single", func(t *testing.T) { testCleanupBatch(t, 200, 200) })
+	t.Run("many", func(t *testing.T) { testCleanupBatch(t, 199, 2) })
+}
+
+func testCleanupBatch(t *testing.T, total, perRepo int) {
 	synctest.Test(t, func(t *testing.T) {
 		store, err := usage.Open(t.TempDir())
 		if err != nil {
@@ -292,11 +297,15 @@ func TestGraphQLFullCleanup(t *testing.T) {
 		}
 		client := &slowCleanupRegistry{}
 		client.images = map[string][]registry.Image{}
-		for i := range 200 {
+		for i := range total {
+			repo := fmt.Sprintf("team/app-%03d", i/perRepo)
+			if i%perRepo == 0 {
+				client.repositories = append(client.repositories, repo)
+			}
 			tag := fmt.Sprintf("tag%d", i)
 			digest := fmt.Sprintf("sha256:%064x", i)
-			client.images["team/app"] = append(client.images["team/app"], registry.Image{Tag: tag, Digest: digest})
-			if err := store.Record("team/app", digest, time.Now().Add(-48*time.Hour)); err != nil {
+			client.images[repo] = append(client.images[repo], registry.Image{Tag: tag, Digest: digest})
+			if err := store.Record(repo, digest, time.Now().Add(-48*time.Hour)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -309,7 +318,7 @@ func TestGraphQLFullCleanup(t *testing.T) {
 		}
 		response, result = graphTestRequest(t.Context(), handler, "POST", `mutation ($id:String!) { executeImageGC(planId:$id, confirmation:"DELETE") { deletedCount } }`, map[string]any{"id": preview.PlanID})
 		requireGraphOK(t, response, result)
-		if string(result.Data["executeImageGC"]) != `{"deletedCount":200}` {
+		if string(result.Data["executeImageGC"]) != fmt.Sprintf(`{"deletedCount":%d}`, total) {
 			t.Fatal(response.Body.String())
 		}
 	})
